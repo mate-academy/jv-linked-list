@@ -1,48 +1,24 @@
+
 package core.basesyntax;
 
 import java.util.List;
-import java.util.Objects;
 
 public class MyLinkedList<T> implements MyLinkedListInterface<T> {
     private Node<T> head;
     private Node<T> tail;
     private int size;
 
-    private static class Node<T> {
-        private T value;
-        private Node<T> next;
-        private Node<T> prev;
-
-        Node(T value) {
-            this.value = value;
-        }
-
-        public T getValue() {
-            return value;
-        }
-
-        public Node<T> getNext() {
-            return next;
-        }
-
-        public Node<T> getPrev() {
-            return prev;
-        }
-    }
-
     @Override
     public void add(T value) {
-        Node<T> newNode = new Node<>(value);
+        Node<T> newNode = new Node<>(value, null, tail);
 
         if (head == null) {
             head = newNode;
-            tail = newNode;
         } else {
-            newNode.prev = tail;
             tail.next = newNode;
-            tail = newNode;
         }
 
+        tail = newNode;
         size++;
     }
 
@@ -52,34 +28,21 @@ public class MyLinkedList<T> implements MyLinkedListInterface<T> {
             throw new IndexOutOfBoundsException();
         }
 
-        Node<T> newNode = new Node<>(value);
+        if (index == size) {
+            add(value);
+            return;
+        }
 
-        if (index == 0) {
-            newNode.next = head;
+        Node<T> nextNode = getNode(index);
+        Node<T> previousNode = nextNode.prev;
+        Node<T> newNode = new Node<>(value, nextNode, previousNode);
 
-            if (head != null) {
-                head.prev = newNode;
-            } else {
-                tail = newNode;
-            }
+        nextNode.prev = newNode;
 
+        if (previousNode == null) {
             head = newNode;
-        } else if (index == size) {
-            newNode.prev = tail;
-            tail.next = newNode;
-            tail = newNode;
         } else {
-            Node<T> current = head;
-
-            for (int i = 0; i < index; i++) {
-                current = current.next;
-            }
-
-            newNode.prev = current.prev;
-            newNode.next = current;
-
-            current.prev.next = newNode;
-            current.prev = newNode;
+            previousNode.next = newNode;
         }
 
         size++;
@@ -87,32 +50,19 @@ public class MyLinkedList<T> implements MyLinkedListInterface<T> {
 
     @Override
     public void addAll(List<T> list) {
-        for (T element : list) {
-            add(element);
+        for (T value : list) {
+            add(value);
         }
     }
 
     @Override
     public T get(int index) {
-        Node<T> current = head;
-        if (index < 0 || index >= size) {
-            throw new IndexOutOfBoundsException();
-        }
-        for (int i = 0; i < index; i++) {
-            current = current.next;
-        }
-        return current.value;
+        return getNode(index).value;
     }
 
     @Override
     public T set(T value, int index) {
-        Node<T> current = head;
-        if (index < 0 || index >= size) {
-            throw new IndexOutOfBoundsException();
-        }
-        for (int i = 0; i < index; i++) {
-            current = current.next;
-        }
+        Node<T> current = getNode(index);
         T oldValue = current.value;
         current.value = value;
         return oldValue;
@@ -120,30 +70,9 @@ public class MyLinkedList<T> implements MyLinkedListInterface<T> {
 
     @Override
     public T remove(int index) {
-        Node<T> current = head;
-        if (index < 0 || index >= size) {
-            throw new IndexOutOfBoundsException();
-        }
-        for (int i = 0; i < index; i++) {
-            current = current.next;
-        }
+        Node<T> current = getNode(index);
         T removedValue = current.value;
-        if (index == 0) {
-            head = current.next;
-
-            if (head != null) {
-                head.prev = null;
-            } else {
-                tail = null;
-            }
-        } else if (index == size - 1) {
-            tail = current.prev;
-            tail.next = null;
-        } else {
-            current.prev.next = current.next;
-            current.next.prev = current.prev;
-        }
-        size--;
+        unlink(current);
         return removedValue;
     }
 
@@ -152,25 +81,12 @@ public class MyLinkedList<T> implements MyLinkedListInterface<T> {
         Node<T> current = head;
 
         while (current != null) {
-            if (Objects.equals(object, current.value)) {
+            boolean valuesEqual = object == null
+                    ? current.value == null
+                    : object.equals(current.value);
 
-                if (current == head) {
-                    head = current.next;
-
-                    if (head != null) {
-                        head.prev = null;
-                    } else {
-                        tail = null;
-                    }
-                } else if (current == tail) {
-                    tail = current.prev;
-                    tail.next = null;
-                } else {
-                    current.prev.next = current.next;
-                    current.next.prev = current.prev;
-                }
-
-                size--;
+            if (valuesEqual) {
+                unlink(current);
                 return true;
             }
 
@@ -188,5 +104,63 @@ public class MyLinkedList<T> implements MyLinkedListInterface<T> {
     @Override
     public boolean isEmpty() {
         return size == 0;
+    }
+
+    private Node<T> getNode(int index) {
+        if (index < 0 || index >= size) {
+            throw new IndexOutOfBoundsException();
+        }
+
+        if (index < size / 2) {
+            Node<T> current = head;
+
+            for (int position = 0; position < index; position++) {
+                current = current.next;
+            }
+
+            return current;
+        } else {
+            Node<T> current = tail;
+
+            for (int position = size - 1; position > index; position--) {
+                current = current.prev;
+            }
+
+            return current;
+        }
+    }
+
+    private void unlink(Node<T> node) {
+        Node<T> previousNode = node.prev;
+        Node<T> nextNode = node.next;
+
+        if (previousNode == null) {
+            head = nextNode;
+        } else {
+            previousNode.next = nextNode;
+        }
+
+        if (nextNode == null) {
+            tail = previousNode;
+        } else {
+            nextNode.prev = previousNode;
+        }
+
+        node.prev = null;
+        node.next = null;
+
+        size--;
+    }
+
+    private class Node<E> {
+        private E value;
+        private Node<E> next;
+        private Node<E> prev;
+
+        Node(E value, Node<E> next, Node<E> prev) {
+            this.value = value;
+            this.next = next;
+            this.prev = prev;
+        }
     }
 }
